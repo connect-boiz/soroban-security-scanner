@@ -8,12 +8,19 @@ import enTranslations from '../../../locales/en/common.json';
 import esTranslations from '../../../locales/es/common.json';
 import arTranslations from '../../../locales/ar/common.json';
 
-// Supported languages
+// Locales that require right-to-left (RTL) layout direction
+export const RTL_LOCALES: readonly string[] = ['ar', 'he'];
+
+// Supported languages (dir is derived from RTL_LOCALES)
 export const supportedLanguages = [
   { code: 'en', name: 'English', dir: 'ltr' },
   { code: 'es', name: 'Español', dir: 'ltr' },
-  { code: 'ar', name: 'العربية', dir: 'rtl' }
-];
+  { code: 'ar', name: 'العربية', dir: 'rtl' },
+  { code: 'he', name: 'עברית', dir: 'rtl' }
+].map(lang => ({
+  ...lang,
+  dir: RTL_LOCALES.includes(lang.code) ? 'rtl' : 'ltr'
+})) as Array<{ code: string; name: string; dir: 'ltr' | 'rtl' }>;
 
 // Resources object
 const resources = {
@@ -24,6 +31,9 @@ const resources = {
     common: esTranslations
   },
   ar: {
+    common: arTranslations
+  },
+  he: {
     common: arTranslations
   }
 };
@@ -90,8 +100,10 @@ export default i18n;
 
 // Utility functions
 export const isRTL = (language: string): boolean => {
-  const lang = supportedLanguages.find(l => l.code === language);
-  return lang?.dir === 'rtl' || false;
+  if (!language) return false;
+  // Normalize region subtags, e.g. 'ar-SA' -> 'ar'
+  const baseLang = language.toLowerCase().split('-')[0];
+  return RTL_LOCALES.includes(baseLang);
 };
 
 export const getTextDirection = (language: string): 'rtl' | 'ltr' => {
@@ -146,8 +158,10 @@ export const changeLanguage = async (language: string): Promise<void> => {
   await i18n.changeLanguage(language);
   
   // Update document direction for RTL support
-  document.documentElement.dir = getTextDirection(language);
-  document.documentElement.lang = language;
+  if (typeof document !== 'undefined') {
+    document.documentElement.dir = getTextDirection(language);
+    document.documentElement.lang = language;
+  }
 };
 
 // Hook for language management

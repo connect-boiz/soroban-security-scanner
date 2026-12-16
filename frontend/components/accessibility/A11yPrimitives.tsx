@@ -13,6 +13,7 @@ import {
   useSkipLink,
   useReducedMotion,
 } from '@/hooks/useAccessibility';
+import { useTextDirection } from '@/hooks/useTextDirection';
 
 // ── 1. SkipLink (WCAG 2.4.1 – Bypass Blocks) ─────────────────────────────────
 /**
@@ -32,15 +33,19 @@ export function SkipLink({
   label?: string;
 }) {
   const { skipLinkProps } = useSkipLink(targetId);
+  const dir = useTextDirection();
+  const isRtl = dir === 'rtl';
 
   return (
     <a
       {...skipLinkProps}
+      dir={dir}
       className={[
         // Visually hidden until focused
         'sr-only focus:not-sr-only',
-        // Visible styling when focused
-        'focus:fixed focus:top-4 focus:left-4 focus:z-[9999]',
+        // Visible styling when focused — anchored to the inline-start edge
+        'focus:fixed focus:top-4 focus:z-[9999]',
+        isRtl ? 'focus:right-4' : 'focus:left-4',
         'focus:rounded-lg focus:bg-cyan-400 focus:px-4 focus:py-2',
         'focus:text-sm focus:font-bold focus:text-gray-950',
         'focus:shadow-lg focus:outline-none',
@@ -87,6 +92,8 @@ export function AccessibleDialog({
   useEscapeKey(onClose, isOpen);
   const { labelId, descId } = useAriaIds('dialog');
   const reduced = useReducedMotion();
+  const dir = useTextDirection();
+  const isRtl = dir === 'rtl';
 
   if (!isOpen) return null;
 
@@ -108,6 +115,7 @@ export function AccessibleDialog({
         aria-modal="true"
         aria-labelledby={labelId}
         aria-describedby={description ? descId : undefined}
+        dir={dir}
         className={[
           'relative w-full rounded-2xl',
           'bg-gray-900 border border-gray-700',
@@ -121,7 +129,7 @@ export function AccessibleDialog({
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-4 border-b border-gray-700 px-6 py-4">
-          <div>
+          <div className={isRtl ? 'text-right' : 'text-left'}>
             <h2 id={labelId} className="text-lg font-bold text-gray-100 leading-snug">
               {title}
             </h2>
@@ -134,12 +142,13 @@ export function AccessibleDialog({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close dialog"
+            aria-label={isRtl ? 'إغلاق مربع الحوار' : 'Close dialog'}
             className={[
               'flex-shrink-0 rounded-lg p-1.5 text-gray-400',
               'hover:bg-gray-700 hover:text-gray-100',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
               'transition-colors',
+              isRtl ? 'order-first' : '',
             ].join(' ')}
           >
             {/* aria-hidden: icon is decorative; label above covers semantics */}
@@ -205,18 +214,27 @@ export function AccessibleFormField({
 }: FormFieldProps) {
   const { labelId, descId, errorId } = useAriaIds('field');
   const inputId = `input-${labelId}`;
+  const dir = useTextDirection();
+  const isRtl = dir === 'rtl';
 
   const describedBy = [hint ? descId : '', error ? errorId : ''].filter(Boolean).join(' ');
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1.5" dir={dir}>
       {/* Label — WCAG 1.3.1, 3.3.2 */}
-      <label id={labelId} htmlFor={inputId} className="text-sm font-semibold text-gray-200">
+      <label
+        id={labelId}
+        htmlFor={inputId}
+        className={[
+          'text-sm font-semibold text-gray-200',
+          isRtl ? 'text-right' : 'text-left',
+        ].join(' ')}
+      >
         {label}
         {required && (
           <>
             {/* Screen reader: "required" */}
-            <span aria-hidden="true" className="ml-1 text-cyan-400">
+            <span aria-hidden="true" className={isRtl ? 'mr-1 text-cyan-400' : 'ml-1 text-cyan-400'}>
               *
             </span>
             <span className="sr-only"> (required)</span>
@@ -248,7 +266,10 @@ export function AccessibleFormField({
           id={errorId}
           role="alert"
           aria-live="polite"
-          className="flex items-center gap-1.5 text-xs font-medium text-red-400"
+          className={[
+            'flex items-center gap-1.5 text-xs font-medium text-red-400',
+            isRtl ? 'flex-row-reverse text-right' : 'text-left',
+          ].join(' ')}
         >
           <svg
             aria-hidden="true"
@@ -328,12 +349,16 @@ const SEVERITY_CONFIG: Record<
 
 export function StatusBadge({ severity, count }: { severity: Severity; count?: number }) {
   const cfg = SEVERITY_CONFIG[severity];
+  const dir = useTextDirection();
+  const isRtl = dir === 'rtl';
 
   return (
     <span
+      dir={dir}
       className={[
         'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1',
         'text-xs font-bold tracking-wide',
+        isRtl ? 'flex-row-reverse' : '',
         cfg.bgClass,
         cfg.textClass,
         cfg.borderClass,
@@ -345,7 +370,14 @@ export function StatusBadge({ severity, count }: { severity: Severity; count?: n
       <span aria-hidden="true">{cfg.icon}</span>
       {cfg.label}
       {count !== undefined && (
-        <span className="ml-0.5 rounded-full bg-black/30 px-1.5 py-px text-[10px]">{count}</span>
+        <span
+          className={[
+            'rounded-full bg-black/30 px-1.5 py-px text-[10px]',
+            isRtl ? 'mr-0.5' : 'ml-0.5',
+          ].join(' ')}
+        >
+          {count}
+        </span>
       )}
     </span>
   );
@@ -371,6 +403,9 @@ export function IconButton({
   className = '',
   ...props
 }: IconButtonProps) {
+  const dir = useTextDirection();
+  const isRtl = dir === 'rtl';
+
   const sizeClass = {
     sm: 'h-7 w-7 text-sm',
     md: 'h-9 w-9 text-base',
@@ -386,12 +421,14 @@ export function IconButton({
   return (
     <button
       type="button"
+      dir={dir}
       aria-label={ariaLabel}
       className={[
         'inline-flex items-center justify-center rounded-lg',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900',
         'disabled:opacity-40 disabled:cursor-not-allowed',
         'transition-colors',
+        isRtl ? 'flex-row-reverse' : '',
         sizeClass,
         variantClass,
         className,
@@ -417,12 +454,14 @@ export function LoadingSpinner({
   size?: 'sm' | 'md' | 'lg';
 }) {
   const sizeClass = { sm: 'h-4 w-4', md: 'h-8 w-8', lg: 'h-12 w-12' }[size];
+  const dir = useTextDirection();
 
   return (
     <div
       role="status"
       aria-live="polite"
       aria-label={label}
+      dir={dir}
       className="flex flex-col items-center gap-3"
     >
       <svg
