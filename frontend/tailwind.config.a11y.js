@@ -12,8 +12,57 @@
 
 const plugin = require('tailwindcss/plugin');
 
+// ── RTL support ────────────────────────────────────────────────────────────
+// Logical-property utilities are generated for the `rtl:` variant so that
+// Arabic / Hebrew layouts can mirror margins, padding, alignment and flex
+// direction without duplicating every utility class.
+const rtlUtilities = {
+  // Flex direction
+  '.flex-row': { 'flex-direction': 'row-reverse' },
+  '.flex-row-reverse': { 'flex-direction': 'row' },
+  // Text alignment
+  '.text-left': { 'text-align': 'right' },
+  '.text-right': { 'text-align': 'left' },
+  // Margin (physical → logical swap)
+  '.ml-0': { 'margin-left': '0px', 'margin-right': '0px' },
+  '.ml-1': { 'margin-left': '0px', 'margin-right': '0.25rem' },
+  '.ml-2': { 'margin-left': '0px', 'margin-right': '0.5rem' },
+  '.ml-3': { 'margin-left': '0px', 'margin-right': '0.75rem' },
+  '.ml-4': { 'margin-left': '0px', 'margin-right': '1rem' },
+  '.ml-auto': { 'margin-left': '0px', 'margin-right': 'auto' },
+  '.mr-0': { 'margin-right': '0px', 'margin-left': '0px' },
+  '.mr-1': { 'margin-right': '0px', 'margin-left': '0.25rem' },
+  '.mr-2': { 'margin-right': '0px', 'margin-left': '0.5rem' },
+  '.mr-3': { 'margin-right': '0px', 'margin-left': '0.75rem' },
+  '.mr-4': { 'margin-right': '0px', 'margin-left': '1rem' },
+  '.mr-auto': { 'margin-right': '0px', 'margin-left': 'auto' },
+  // Padding (physical → logical swap)
+  '.pl-0': { 'padding-left': '0px', 'padding-right': '0px' },
+  '.pl-1': { 'padding-left': '0px', 'padding-right': '0.25rem' },
+  '.pl-2': { 'padding-left': '0px', 'padding-right': '0.5rem' },
+  '.pl-3': { 'padding-left': '0px', 'padding-right': '0.75rem' },
+  '.pl-4': { 'padding-left': '0px', 'padding-right': '1rem' },
+  '.pr-0': { 'padding-right': '0px', 'padding-left': '0px' },
+  '.pr-1': { 'padding-right': '0px', 'padding-left': '0.25rem' },
+  '.pr-2': { 'padding-right': '0px', 'padding-left': '0.5rem' },
+  '.pr-3': { 'padding-right': '0px', 'padding-left': '0.75rem' },
+  '.pr-4': { 'padding-right': '0px', 'padding-left': '1rem' },
+  // Border radius corners
+  '.rounded-l': { 'border-top-left-radius': '0px', 'border-bottom-left-radius': '0px' },
+  '.rounded-r': { 'border-top-right-radius': '0px', 'border-bottom-right-radius': '0px' },
+  // Directional icons
+  '.rotate-180': { transform: 'rotate(180deg)' },
+};
+
 module.exports = {
+  // ── Safelist: ensure RTL variants are emitted even when only used
+  //    dynamically (e.g. via `dir` attribute on <html>) ────────────────────
+  safelist: [
+    { pattern: /^(rtl|ltr):(flex-row|flex-row-reverse|text-left|text-right|ml-(0|1|2|3|4|auto)|mr-(0|1|2|3|4|auto)|pl-(0|1|2|3|4)|pr-(0|1|2|3|4)|rounded-[lr]|rotate-180)$/ },
+  ],
+
   theme: {
+=======
     extend: {
       // ── Accessible colour palette (all WCAG AA verified on #0f1117) ────────
       colors: {
@@ -121,6 +170,16 @@ module.exports = {
           },
         },
       });
+    }),
+
+    // ── Plugin: RTL variant utilities (logical-property mirroring) ──────────
+    plugin(function ({ addVariant, addUtilities }) {
+      // `rtl:` variant — applies when the document direction is right-to-left
+      addVariant('rtl', '&:where([dir="rtl"], [dir="rtl"] *)');
+      // `ltr:` variant — applies when the document direction is left-to-right
+      addVariant('ltr', '&:where([dir="ltr"], [dir="ltr"] *)');
+
+      addUtilities(rtlUtilities, ['responsive', 'rtl', 'ltr']);
     }),
 
     // ── Plugin: `focus-ring` shorthand utility ──────────────────────────────

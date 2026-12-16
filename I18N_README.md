@@ -176,6 +176,113 @@ Translation keys are organized in a hierarchical structure:
 
 ## RTL Support
 
+### `RTL_LOCALES` constant
+The single source of truth for which locales are right-to-left is the `RTL_LOCALES` constant. It is exported from both `component-library/src/i18n/config.ts` and `src/i18n/config.js` so the frontend, component library, and CLI agree on direction:
+
+```ts
+// component-library/src/i18n/config.ts
+export const RTL_LOCALES = ['ar', 'he', 'fa', 'ur'] as const;
+
+export function isRtlLocale(locale: string): boolean {
+  return (RTL_LOCALES as readonly string[]).includes(locale.split('-')[0]);
+}
+```
+
+### Dynamic `dir` attribute in `frontend/app/layout.tsx`
+The root `<html>` element no longer hardcodes `dir="ltr"`. The layout resolves the active locale (from the request/cookie or i18n instance) and sets the direction from `RTL_LOCALES`:
+
+```tsx
+// frontend/app/layout.tsx
+import { RTL_LOCALES } from '@/i18n/config';
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const locale = getActiveLocale(); // e.g. from cookie / i18n instance
+  const dir = RTL_LOCALES.includes(locale) ? 'rtl' : 'ltr';
+
+  return (
+    <html lang={locale} dir={dir}>
+      <body>{children}</body>
+    </html>
+  );
+}
+```
+
+When the user switches to Arabic (`ar`) or Hebrew (`he`), the whole document flips: the sidebar moves to the right, navigation flows right-to-left, and form labels align to the right.
+
+### `useTextDirection()` hook
+`frontend/hooks/useTextDirection.ts` returns the current text direction based on the active locale:
+
+```tsx
+import { useTextDirection } from '@/hooks/useTextDirection';
+
+function MyComponent() {
+  const direction = useTextDirection(); // 'ltr' | 'rtl'
+  const isRTL = direction === 'rtl';
+
+  return <div dir={direction}>{isRTL ? 'RTL layout' : 'LTR layout'}</div>;
+}
+```
+
+The hook reads the active locale from the i18n context (falling back to `document.documentElement.dir`), and re-renders whenever the locale changes.
+
+### Tailwind `rtl:` variants
+`frontend/tailwind.config.a11y.js` enables RTL variants so direction-sensitive utilities can be written inline with the `rtl:` prefix:
+
+```js
+// frontend/tailwind.config.a11y.js
+module.exports = {
+  // ...
+  plugins: [
+    require('tailwindcss-rtl'), // provides rtl: / ltr: variants
+  ],
+  safelist: [
+    // manual safelist for dynamically composed RTL utilities
+    { pattern: /^(rtl|ltr):(ml|mr|pl|pr|text-left|text-right|flex-row|flex-row-reverse)-/ },
+  ],
+};
+```
+
+Usage:
+
+```tsx
+<div className="ml-4 rtl:ml-0 rtl:mr-4 text-left rtl:text-right flex flex-row rtl:flex-row-reverse">
+  Content
+</div>
+```
+
+### RTL-aware wrapper components
+The component library provides layout primitives that handle direction automatically:
+
+```tsx
+import { RtlContainer, RtlAwareIcon } from '@soroban-scanner/ui-components';
+
+function Panel() {
+  return (
+    <RtlContainer>
+      {/* Applies dir and swaps flex direction for RTL locales */}
+      <RtlAwareIcon name="arrow-right" />
+      {/* Directional icons are mirrored automatically in RTL */}
+    </RtlContainer>
+  );
+}
+```
+
+- **`RtlContainer`** — applies the correct `dir` attribute and swaps `flex-direction` (e.g. `row` → `row-reverse`) when the active locale is RTL.
+- **`RtlAwareIcon`** — mirrors directional icons (arrows, chevrons, back/forward) using `transform: scaleX(-1)` in RTL, while leaving non-directional icons untouched.
+
+### Direction-aware ARIA attributes
+`A11yPrimitives.tsx` swaps `left`/`right` ARIA attributes based on text direction so screen readers announce the correct side:
+
+```tsx
+// A11yPrimitives.tsx
+const direction = useTextDirection();
+const startSide = direction === 'rtl' ? 'right' : 'left';
+const endSide = direction === 'rtl' ? 'left' : 'right';
+
+<aside aria-label="Sidebar" data-side={startSide} />
+<button aria-label={`Close ${endSide} panel`} />
+```
+
 ### CSS Classes
 The RTL CSS provides utility classes for right-to-left layouts:
 
@@ -193,6 +300,28 @@ The system automatically detects RTL languages and applies appropriate styling:
 document.documentElement.dir = direction; // 'rtl' or 'ltr'
 document.body.classList.add('rtl'); // or 'ltr'
 ```
+
+### Adding a new RTL locale (e.g. Hebrew)
+To add Hebrew (`he`) or any other RTL language:
+
+1. **Add the locale to `RTL_LOCALES`** in both `component-library/src/i18n/config.ts` and `src/i18n/config.js`:
+   ```ts
+   export const RTL_LOCALES = ['ar', 'he', 'fa', 'ur'] as const;
+   ```
+2. **Add the locale to `supportedLngs`** in `src/i18n/config.js` and `component-library/src/i18n/config.ts`.
+3. **Create the translation file** at `locales/he/common.json` (copy from `locales/en/common.json` and translate).
+4. **Verify the layout** — `layout.tsx` picks up the new locale automatically via `RTL_LOCALES`; no per-locale code changes are needed.
+5. **Check directional icons** — confirm `RtlAwareIcon` mirrors arrows correctly for the new locale.
+
+### Running the RTL visual test
+A visual test verifies the RTL layout end-to-end (sidebar on the right, content flowing RTL, form labels right-aligned, arrow icons pointing correctly):
+
+```bash
+# From the frontend directory
+npm run test:rtl-visual
+```
+
+The test switches the locale to Arabic (`ar`), asserts `document.documentElement.dir === 'rtl'`, checks the sidebar is positioned on the right, verifies form labels are right-aligned, and confirms directional icons are mirrored. Run it after any change to `RTL_LOCALES`, `layout.tsx`, or the RTL wrapper components.
 
 ## Adding New Languages
 
